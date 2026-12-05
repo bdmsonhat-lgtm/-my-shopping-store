@@ -40,6 +40,7 @@ footer{text-align:center;color:#6b786f;padding:20px;font-size:12px}
 <nav><button id="shopTab" class="active" onclick="show('shop')">ग्राहक मेन्यू</button></nav>
 <main class="wrap">
 <section id="shop">
+ <div class="panel" id="deliveryStatus"></div>
  <div class="panel"><h2>आज का फूड मेन्यू</h2><p class="muted">आइटम चुनें और कार्ट में जोड़ें। कीमतें एडमिन बदल सकता है।</p><div class="products" id="products"></div></div>
  <div class="panel"><h2>🛒 आपका ऑर्डर</h2><div id="cart"><p class="muted">अभी कार्ट खाली है।</p></div>
  <label>ग्राहक का नाम</label><input id="cust" placeholder="अपना नाम">
@@ -59,7 +60,16 @@ footer{text-align:center;color:#6b786f;padding:20px;font-size:12px}
  <button class="btn light full" onclick="addItem()">+ नया फूड आइटम जोड़ें</button>
  <button class="btn primary full" onclick="saveMenu()">सभी ग्राहकों के लिए मेन्यू सेव करें</button>
  <p id="saveMsg" class="muted"></p></div>
- <div class="panel"><h2>डिलीवरी सेटिंग</h2><p>0 से 2 KM: ₹50. 2 KM से अधिक पर हर अतिरिक्त KM या उसके हिस्से के लिए ₹10। कोई फ्री डिलीवरी नहीं।</p><p class="muted">स्टोर WhatsApp: +91 8770305648</p><p class="muted">समय: सुबह 8:00 से रात 10:00 बजे तक। क्षेत्र: बैकुंठपुर।</p></div>
+ <div class="panel"><h2>डिलीवरी सेटिंग</h2>
+ <p><b>दुकान का समय: 24×7 (पूरे 24 घंटे)</b></p>
+ <p>0 से 2 KM: ₹50. 2 KM से अधिक पर हर अतिरिक्त KM या उसके हिस्से के लिए ₹10। कोई फ्री डिलीवरी नहीं।</p>
+ <h3 style="font-size:16px;margin:16px 0 6px">सप्ताह के दिन के अनुसार डिलीवरी चालू / बंद करें</h3>
+ <p class="muted">जिस दिन डिलीवरी बंद होगी, उस दिन ग्राहक ऑर्डर नहीं भेज पाएँगे।</p>
+ <div id="deliveryDays"></div>
+ <div class="row"><button class="btn light" onclick="setAllDeliveryDays(true)">सभी दिन चालू</button><button class="btn danger" onclick="setAllDeliveryDays(false)">सभी दिन बंद</button></div>
+ <button class="btn primary full" onclick="saveDeliverySettings()">डिलीवरी सेटिंग सेव करें</button>
+ <p id="deliverySaveMsg" class="muted"></p>
+ <p class="muted">स्टोर WhatsApp: +91 8770305648 • क्षेत्र: बैकुंठपुर</p></div>
 </section>
 </main><footer>My Shopping Store • Baikunthpur • Orders via WhatsApp</footer>
 <script type="module">
@@ -82,11 +92,14 @@ const menuDoc=doc(db,"menu","current");
 window.storeAuthUser=null;
 window.storeCloudLogin=(email,password)=>signInWithEmailAndPassword(auth,email,password);
 window.storeCloudLogout=()=>signOut(auth);
-window.storeCloudSave=(items)=>setDoc(menuDoc,{items,updatedAt:serverTimestamp()});
+window.storeCloudSave=(items)=>setDoc(menuDoc,{items,updatedAt:serverTimestamp()},{merge:true});
+window.storeCloudSaveSettings=(deliverySettings)=>setDoc(menuDoc,{deliverySettings,updatedAt:serverTimestamp()},{merge:true});
 onAuthStateChanged(auth,user=>{window.storeAuthUser=user;if(user && user.email!=="bdmsonhat@gmail.com"){signOut(auth);window.storeAuthUser=null;}});
 onSnapshot(menuDoc,snap=>{
-  if(snap.exists() && Array.isArray(snap.data().items)){
-    window.dispatchEvent(new CustomEvent("store-cloud-menu",{detail:snap.data().items}));
+  if(snap.exists()){
+    const data=snap.data();
+    if(Array.isArray(data.items)) window.dispatchEvent(new CustomEvent("store-cloud-menu",{detail:data.items}));
+    if(data.deliverySettings) window.dispatchEvent(new CustomEvent("store-cloud-settings",{detail:data.deliverySettings}));
   }
 },err=>console.error("Firestore menu listener:",err));
 </script>
@@ -97,6 +110,41 @@ window.addEventListener("store-cloud-menu",event=>{
   renderProducts();renderCart();
   if(ownerAuthenticated)renderAdmin();
 });
+const deliveryDayNames=["रविवार","सोमवार","मंगलवार","बुधवार","गुरुवार","शुक्रवार","शनिवार"];
+let deliverySettings={days:[true,true,true,true,true,true,true]};
+window.addEventListener("store-cloud-settings",event=>{
+  const d=event.detail||{};
+  deliverySettings={days:Array.isArray(d.days)&&d.days.length===7?d.days.map(Boolean):[true,true,true,true,true,true,true]};
+  renderDeliveryStatus();
+  if(ownerAuthenticated)renderDeliveryAdmin();
+});
+function isDeliveryOpenToday(){return deliverySettings.days[new Date().getDay()]!==false}
+function renderDeliveryStatus(){
+  const el=document.getElementById("deliveryStatus");
+  if(!el)return;
+  const open=isDeliveryOpenToday();
+  el.innerHTML=open
+    ? '<div class="notice" style="background:#eaf7ee;border-color:#b9dfc5">✅ आज डिलीवरी चालू है। दुकान 24×7 खुली है।</div>'
+    : '<div class="notice" style="background:#fff0ef;border-color:#efc4c0">⛔ आज डिलीवरी बंद है। कृपया अगले चालू दिन ऑर्डर करें।</div>';
+  const orderButton=document.querySelector('button[onclick="sendOrder()"]');
+  if(orderButton){orderButton.disabled=!open;orderButton.style.opacity=open?"1":"0.55";orderButton.textContent=open?"WhatsApp पर ऑर्डर भेजें":"आज डिलीवरी बंद है";}
+}
+function renderDeliveryAdmin(){
+  const el=document.getElementById("deliveryDays");
+  if(!el)return;
+  el.innerHTML=deliveryDayNames.map((name,i)=>`<div class="cartline" style="align-items:center"><b>${name}</b><label style="margin:0"><input type="checkbox" style="width:auto" id="deliveryDay${i}" ${deliverySettings.days[i]?"checked":""} onchange="toggleDeliveryDay(${i},this.checked)"> डिलीवरी चालू</label><b style="color:${deliverySettings.days[i]?"#128c4a":"#a52d25"}">${deliverySettings.days[i]?"चालू":"बंद"}</b></div>`).join("");
+}
+function toggleDeliveryDay(i,checked){deliverySettings.days[i]=checked;renderDeliveryAdmin()}
+async function saveDeliverySettings(){
+  const msg=document.getElementById("deliverySaveMsg");
+  try{await window.storeCloudSaveSettings(deliverySettings);msg.textContent="डिलीवरी सेटिंग ऑनलाइन सेव हो गई। सभी ग्राहकों को अपडेट दिखेगा।";renderDeliveryStatus();}
+  catch(e){msg.textContent="सेव नहीं हुआ: "+(e.code||e.message);}
+}
+async function setAllDeliveryDays(open){
+  deliverySettings.days=deliveryDayNames.map(()=>open);
+  renderDeliveryAdmin();
+  await saveDeliverySettings();
+}
 const defaults=[
 {name:"Veg Burger",price:50,emoji:"🍔",active:true},{name:"Veg Pizza",price:99,emoji:"🍕",active:true},
 {name:"Veg Momos (6 पीस)",price:50,emoji:"🥟",active:true},{name:"Veg Sandwich",price:50,emoji:"🥪",active:true},
@@ -148,12 +196,12 @@ async function saveMenu(){
 }
 function addItem(){let name=document.getElementById("newName").value.trim(),price=Number(document.getElementById("newPrice").value);if(!name||!Number.isFinite(price)||price<0){alert("आइटम का नाम और सही कीमत भरें।");return}menu.push({name,price,emoji:"🍽️",active:true});document.getElementById("newName").value="";document.getElementById("newPrice").value="";renderAdmin()}
 function removeItem(i){if(confirm(menu[i].name+" हटाएँ?")){menu.splice(i,1);delete cart[i];renderAdmin();renderProducts();renderCart()}}
-function sendOrder(){let keys=Object.keys(cart);if(!keys.length){alert("पहले कार्ट में आइटम जोड़ें।");return}let name=document.getElementById("cust").value.trim(),phone=document.getElementById("phone").value.replace(/\D/g,""),address=document.getElementById("address").value.trim();if(!name||phone.length!==10||!address){alert("नाम, सही 10 अंकों का मोबाइल और पूरा पता भरें।");return}
+function sendOrder(){if(!isDeliveryOpenToday()){alert("आज डिलीवरी बंद है। कृपया अगले चालू दिन ऑर्डर करें।");return}let keys=Object.keys(cart);if(!keys.length){alert("पहले कार्ट में आइटम जोड़ें।");return}let name=document.getElementById("cust").value.trim(),phone=document.getElementById("phone").value.replace(/\D/g,""),address=document.getElementById("address").value.trim();if(!name||phone.length!==10||!address){alert("नाम, सही 10 अंकों का मोबाइल और पूरा पता भरें।");return}
 let km=Math.max(0,Number(document.getElementById("distance").value)||0),fee=deliveryFee(km),sub=keys.reduce((s,k)=>s+menu[k].price*cart[k],0);
 let lines=keys.map(k=>`${menu[k].name} × ${cart[k]} = ₹${menu[k].price*cart[k]}`).join("\n");
 let msg=`🍔 नया ऑर्डर – MY SHOPPING STORE\nग्राहक: ${name}\nमोबाइल: ${phone}\nपता: ${address}\n\n${lines}\n\nखाने का बिल: ₹${sub}\nदूरी: ${km} KM\nडिलीवरी चार्ज: ₹${fee}\nकुल: ₹${sub+fee}\nभुगतान: ${document.getElementById("payment").value}\nनिर्देश: ${document.getElementById("notes").value||"कोई नहीं"}\n\nकृपया उपलब्धता, दूरी और कुल राशि की पुष्टि करें।`;
 location.href="https://wa.me/918770305648?text="+encodeURIComponent(msg)}
-renderProducts();renderCart();
+renderProducts();renderCart();renderDeliveryStatus();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 }
