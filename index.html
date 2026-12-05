@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#128c4a">
+<title>My Shopping Store</title>
+<style>
+:root{--green:#128c4a;--dark:#123c2a;--bg:#f4f7f5;--line:#e2e9e4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:#17231b}
+header{background:linear-gradient(120deg,#0d6b39,#159653);color:white;padding:22px 16px 18px}
+.wrap{max-width:760px;margin:auto;padding:0 14px}h1{margin:0;font-size:25px}header p{margin:5px 0 0;opacity:.9}
+nav{display:flex;gap:8px;margin:14px auto;max-width:760px;padding:0 14px}
+nav button,.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:700;cursor:pointer}
+nav button{background:#e5eee8;color:#17432d;flex:1}nav button.active,.btn.primary{background:var(--green);color:white}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px auto;max-width:760px}
+h2{font-size:19px;margin:0 0 12px}.muted{color:#66746a;font-size:13px}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.product{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.product .emoji{font-size:34px;background:#f1f7f2;border-radius:10px;text-align:center;padding:8px}
+.product strong{font-size:15px}.price{font-weight:800;color:var(--green);font-size:18px}
+input,textarea,select{width:100%;border:1px solid #ccd8cf;border-radius:10px;padding:11px;font:inherit;background:#fff}
+label{display:block;font-weight:650;margin:10px 0 5px}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.btn{display:inline-block;text-align:center;text-decoration:none}.btn.full{width:100%;margin-top:12px}
+.btn.light{background:#e9f2ec;color:#17432d}.btn.danger{background:#fff0ef;color:#a52d25}
+.qty{display:flex;align-items:center;gap:8px}.qty button{border:0;background:#e7f1e9;border-radius:8px;padding:5px 10px;font-size:18px}
+.cartline{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.total{font-size:21px;font-weight:800;color:var(--green)}
+.hidden{display:none!important}.priceedit{max-width:130px}.notice{background:#fff8df;border:1px solid #f0dfa5;padding:10px;border-radius:10px;font-size:13px}
+footer{text-align:center;color:#6b786f;padding:20px;font-size:12px}
+@media(min-width:600px){.products{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="My Shopping Store">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+<header><div class="wrap"><h1 id="storeTitle" onclick="ownerAccess()" title="मालिक के लिए">🍔 My Shopping Store</h1><p>Fast Food • Baikunthpur • WhatsApp Home Delivery</p></div></header>
+<nav><button id="shopTab" class="active" onclick="show('shop')">ग्राहक मेन्यू</button></nav>
+<main class="wrap">
+<section id="shop">
+ <div class="panel"><h2>आज का फूड मेन्यू</h2><p class="muted">आइटम चुनें और कार्ट में जोड़ें। कीमतें एडमिन बदल सकता है।</p><div class="products" id="products"></div></div>
+ <div class="panel"><h2>🛒 आपका ऑर्डर</h2><div id="cart"><p class="muted">अभी कार्ट खाली है।</p></div>
+ <label>ग्राहक का नाम</label><input id="cust" placeholder="अपना नाम">
+ <label>मोबाइल नंबर</label><input id="phone" type="tel" placeholder="10 अंकों का नंबर">
+ <label>पूरा डिलीवरी पता (बैकुंठपुर)</label><textarea id="address" rows="2" placeholder="वार्ड, मोहल्ला, मकान नंबर / पहचान"></textarea>
+ <label>दुकान से दूरी (KM)</label><input id="distance" type="number" min="0" step="0.1" value="2" oninput="renderCart()">
+ <p class="muted">डिलीवरी: पहले 2 KM तक ₹50; उसके बाद हर अतिरिक्त KM या उसके हिस्से पर ₹10 अतिरिक्त।</p>
+ <label>भुगतान का तरीका</label><select id="payment"><option>Cash on Delivery</option><option>UPI / Google Pay</option></select>
+ <label>खास निर्देश (वैकल्पिक)</label><input id="notes" placeholder="कम मसाला, बिना प्याज आदि">
+ <div class="notice" style="margin-top:12px">ऑर्डर WhatsApp पर भेजने से पहले दुकान उपलब्धता और डिलीवरी चार्ज की पुष्टि करेगी। UPI भुगतान की पुष्टि दुकान से करें।</div>
+ <button class="btn primary full" onclick="sendOrder()">WhatsApp पर ऑर्डर भेजें</button>
+ </div>
+</section>
+<section id="admin" class="hidden">
+ <div class="panel"><div class="row"><h2>⚙️ मालिक का एडमिन पैनल</h2><button class="btn light" onclick="ownerLogout()">लॉगआउट</button></div><p class="muted">हर आइटम का रेट बदलें, नया आइटम जोड़ें या उपलब्धता बंद करें। सेव करने पर बदलाव सभी ग्राहकों को दिखेंगे।</p><div id="adminItems"></div>
+ <div class="row"><input id="newName" placeholder="नए आइटम का नाम"><input id="newPrice" type="number" min="0" placeholder="कीमत ₹"></div>
+ <button class="btn light full" onclick="addItem()">+ नया फूड आइटम जोड़ें</button>
+ <button class="btn primary full" onclick="saveMenu()">सभी ग्राहकों के लिए मेन्यू सेव करें</button>
+ <p id="saveMsg" class="muted"></p></div>
+ <div class="panel"><h2>डिलीवरी सेटिंग</h2><p>0 से 2 KM: ₹50. 2 KM से अधिक पर हर अतिरिक्त KM या उसके हिस्से के लिए ₹10। कोई फ्री डिलीवरी नहीं।</p><p class="muted">स्टोर WhatsApp: +91 8770305648</p><p class="muted">समय: सुबह 8:00 से रात 10:00 बजे तक। क्षेत्र: बैकुंठपुर।</p></div>
+</section>
+</main><footer>My Shopping Store • Baikunthpur • Orders via WhatsApp</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyCiwt97XS311Mtw7Rz26BhfM1p5ai65pRg",
+  authDomain: "my-shopping-store-ee360.firebaseapp.com",
+  projectId: "my-shopping-store-ee360",
+  storageBucket: "my-shopping-store-ee360.firebasestorage.app",
+  messagingSenderId: "386518817319",
+  appId: "1:386518817319:web:d57f315587c6139c448c02",
+  measurementId: "G-0FTQXG23L2"
+};
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+const menuDoc=doc(db,"menu","current");
+window.storeAuthUser=null;
+window.storeCloudLogin=(email,password)=>signInWithEmailAndPassword(auth,email,password);
+window.storeCloudLogout=()=>signOut(auth);
+window.storeCloudSave=(items)=>setDoc(menuDoc,{items,updatedAt:serverTimestamp()});
+onAuthStateChanged(auth,user=>{window.storeAuthUser=user;if(user && user.email!=="bdmsonhat@gmail.com"){signOut(auth);window.storeAuthUser=null;}});
+onSnapshot(menuDoc,snap=>{
+  if(snap.exists() && Array.isArray(snap.data().items)){
+    window.dispatchEvent(new CustomEvent("store-cloud-menu",{detail:snap.data().items}));
+  }
+},err=>console.error("Firestore menu listener:",err));
+</script>
+<script>
+window.addEventListener("store-cloud-menu",event=>{
+  menu=event.detail;
+  localStorage.setItem("mss_menu",JSON.stringify(menu));
+  renderProducts();renderCart();
+  if(ownerAuthenticated)renderAdmin();
+});
+const defaults=[
+{name:"Veg Burger",price:50,emoji:"🍔",active:true},{name:"Veg Pizza",price:99,emoji:"🍕",active:true},
+{name:"Veg Momos (6 पीस)",price:50,emoji:"🥟",active:true},{name:"Veg Sandwich",price:50,emoji:"🥪",active:true},
+{name:"Veg Chowmein",price:60,emoji:"🍜",active:true},{name:"French Fries",price:60,emoji:"🍟",active:true},
+{name:"Samosa (2 पीस)",price:30,emoji:"🥟",active:true},{name:"Cold Drink",price:40,emoji:"🥤",active:true}];
+let ownerAuthenticated = false;
+let titleTapCount = 0;
+let titleTapTimer = null;
+let menu=JSON.parse(localStorage.getItem("mss_menu")||"null")||defaults;
+let cart={};
+async function ownerAccess(){
+  if(window.storeAuthUser && window.storeAuthUser.email === "bdmsonhat@gmail.com"){
+    ownerAuthenticated=true;show("admin");return;
+  }
+  const email=prompt("मालिक का Firebase ईमेल डालें:");
+  if(!email)return;
+  const password=prompt("Firebase Authentication का पासवर्ड डालें:");
+  if(password===null)return;
+  try{
+    await window.storeCloudLogin(email.trim(),password);
+    ownerAuthenticated=true;show("admin");
+  }catch(e){alert("लॉगिन नहीं हुआ। ईमेल/पासवर्ड जाँचें। विवरण: "+(e.code||e.message));}
+}
+async function ownerLogout(){try{await window.storeCloudLogout()}catch(e){} ownerAuthenticated=false;show("shop");}
+function show(which){
+  if(which==="admin"&&!ownerAuthenticated){alert("यह पैनल केवल मालिक के लिए है।");which="shop";}
+  document.getElementById("shop").classList.toggle("hidden",which!=="shop");
+  document.getElementById("admin").classList.toggle("hidden",which!=="admin");
+  document.getElementById("shopTab").classList.toggle("active",which==="shop");
+  if(which==="admin")renderAdmin();else renderProducts();
+}
+function money(n){return "₹"+Math.round(n*100)/100}
+function renderProducts(){let el=document.getElementById("products");el.innerHTML="";menu.filter(x=>x.active).forEach((x,i)=>{let idx=menu.indexOf(x);let d=document.createElement("div");d.className="product";d.innerHTML=`<div class="emoji">${x.emoji||"🍽️"}</div><strong>${esc(x.name)}</strong><div class="price">${money(x.price)}</div><button class="btn primary" onclick="addCart(${idx})">कार्ट में जोड़ें</button>`;el.appendChild(d)})}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function addCart(i){cart[i]=(cart[i]||0)+1;renderCart()}
+function changeQty(i,n){cart[i]=(cart[i]||0)+n;if(cart[i]<=0)delete cart[i];renderCart()}
+function deliveryFee(km){km=Math.max(0,Number(km)||0);return 50+Math.ceil(Math.max(0,km-2))*10}
+function renderCart(){let el=document.getElementById("cart"),keys=Object.keys(cart);if(!keys.length){el.innerHTML='<p class="muted">अभी कार्ट खाली है।</p>'}else{el.innerHTML=keys.map(k=>{let x=menu[k];return `<div class="cartline"><div><b>${esc(x.name)}</b><div class="muted">${money(x.price)} × ${cart[k]}</div></div><div class="qty"><button onclick="changeQty(${k},-1)">−</button><b>${cart[k]}</b><button onclick="changeQty(${k},1)">+</button></div><b>${money(x.price*cart[k])}</b></div>`}).join("")}
+let sub=keys.reduce((s,k)=>s+menu[k].price*cart[k],0),km=document.getElementById("distance").value,fee=deliveryFee(km);let summary=document.getElementById("billSummary");if(!summary){summary=document.createElement("div");summary.id="billSummary";el.after(summary)}summary.innerHTML=keys.length?`<div class="cartline"><span>खाने का बिल</span><b>${money(sub)}</b></div><div class="cartline"><span>डिलीवरी (${Number(km)||0} KM)</span><b>${money(fee)}</b></div><div class="cartline"><b>कुल</b><span class="total">${money(sub+fee)}</span></div>`:""}
+function renderAdmin(){let el=document.getElementById("adminItems");el.innerHTML=menu.map((x,i)=>`<div class="cartline" style="align-items:center"><div style="flex:1"><b>${esc(x.name)}</b><div class="muted">${x.active?"उपलब्ध":"अनुपलब्ध"}</div></div><input class="priceedit" type="number" min="0" value="${x.price}" id="price${i}" aria-label="${esc(x.name)} price"><label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" id="active${i}" ${x.active?"checked":""}> उपलब्ध</label><button class="btn danger" onclick="removeItem(${i})">हटाएँ</button></div>`).join("")}
+async function saveMenu(){
+  menu=menu.map((x,i)=>({...x,price:Math.max(0,Number(document.getElementById("price"+i).value)||0),active:document.getElementById("active"+i).checked}));
+  try{
+    await window.storeCloudSave(menu);
+    localStorage.setItem("mss_menu",JSON.stringify(menu));
+    document.getElementById("saveMsg").textContent="मेन्यू ऑनलाइन सेव हो गया। सभी ग्राहकों को अपडेट दिखेगा।";
+    renderAdmin();renderProducts();renderCart();
+  }catch(e){document.getElementById("saveMsg").textContent="सेव नहीं हुआ: "+(e.code||e.message);}
+}
+function addItem(){let name=document.getElementById("newName").value.trim(),price=Number(document.getElementById("newPrice").value);if(!name||!Number.isFinite(price)||price<0){alert("आइटम का नाम और सही कीमत भरें।");return}menu.push({name,price,emoji:"🍽️",active:true});document.getElementById("newName").value="";document.getElementById("newPrice").value="";renderAdmin()}
+function removeItem(i){if(confirm(menu[i].name+" हटाएँ?")){menu.splice(i,1);delete cart[i];renderAdmin();renderProducts();renderCart()}}
+function sendOrder(){let keys=Object.keys(cart);if(!keys.length){alert("पहले कार्ट में आइटम जोड़ें।");return}let name=document.getElementById("cust").value.trim(),phone=document.getElementById("phone").value.replace(/\D/g,""),address=document.getElementById("address").value.trim();if(!name||phone.length!==10||!address){alert("नाम, सही 10 अंकों का मोबाइल और पूरा पता भरें।");return}
+let km=Math.max(0,Number(document.getElementById("distance").value)||0),fee=deliveryFee(km),sub=keys.reduce((s,k)=>s+menu[k].price*cart[k],0);
+let lines=keys.map(k=>`${menu[k].name} × ${cart[k]} = ₹${menu[k].price*cart[k]}`).join("\n");
+let msg=`🍔 नया ऑर्डर – MY SHOPPING STORE\nग्राहक: ${name}\nमोबाइल: ${phone}\nपता: ${address}\n\n${lines}\n\nखाने का बिल: ₹${sub}\nदूरी: ${km} KM\nडिलीवरी चार्ज: ₹${fee}\nकुल: ₹${sub+fee}\nभुगतान: ${document.getElementById("payment").value}\nनिर्देश: ${document.getElementById("notes").value||"कोई नहीं"}\n\nकृपया उपलब्धता, दूरी और कुल राशि की पुष्टि करें।`;
+location.href="https://wa.me/918770305648?text="+encodeURIComponent(msg)}
+renderProducts();renderCart();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+</script></body></html>
